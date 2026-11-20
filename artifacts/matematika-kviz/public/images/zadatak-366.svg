@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" width="340" height="340" font-family="Times New Roman, serif" font-size="15">
+<rect width="340" height="340" fill="#fff"/>
+<line x1="50" y1="26.0" x2="50" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="290" x2="314.0" y2="290" stroke="#ccc"/>
+<line x1="90" y1="26.0" x2="90" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="250" x2="314.0" y2="250" stroke="#ccc"/>
+<line x1="130" y1="26.0" x2="130" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="210" x2="314.0" y2="210" stroke="#ccc"/>
+<line x1="170" y1="26.0" x2="170" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="170" x2="314.0" y2="170" stroke="#ccc"/>
+<line x1="210" y1="26.0" x2="210" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="130" x2="314.0" y2="130" stroke="#ccc"/>
+<line x1="250" y1="26.0" x2="250" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="90" x2="314.0" y2="90" stroke="#ccc"/>
+<line x1="290" y1="26.0" x2="290" y2="314.0" stroke="#ccc"/>
+<line x1="26.0" y1="50" x2="314.0" y2="50" stroke="#ccc"/>
+<line x1="18.0" y1="170" x2="322.0" y2="170" stroke="#000" stroke-width="1.5"/>
+<line x1="170" y1="322.0" x2="170" y2="18.0" stroke="#000" stroke-width="1.5"/>
+<polygon points="322.0,170 314.0,166 314.0,174"/>
+<polygon points="170,18.0 166,26.0 174,26.0"/>
+<text x="50" y="186" text-anchor="middle">−3</text>
+<text x="162" y="295" text-anchor="end">−3</text>
+<text x="90" y="186" text-anchor="middle">−2</text>
+<text x="162" y="255" text-anchor="end">−2</text>
+<text x="130" y="186" text-anchor="middle">−1</text>
+<text x="162" y="215" text-anchor="end">−1</text>
+<text x="210" y="186" text-anchor="middle">1</text>
+<text x="162" y="135" text-anchor="end">1</text>
+<text x="250" y="186" text-anchor="middle">2</text>
+<text x="162" y="95" text-anchor="end">2</text>
+<text x="290" y="186" text-anchor="middle">3</text>
+<text x="162" y="55" text-anchor="end">3</text>
+<text x="162" y="186" text-anchor="end">0</text>
+<text x="322.0" y="188" font-style="italic">x</text>
+<text x="178" y="26.0" font-style="italic">y</text>
+<line x1="26.0" y1="186.0" x2="242.0" y2="42.0" stroke="#000" stroke-width="2.5"/>
+</svg>
