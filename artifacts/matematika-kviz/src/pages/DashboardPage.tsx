@@ -6,8 +6,9 @@ import { api, type AuthUser, type DashboardStats } from "@/lib/api";
  * Почетна страна.
  *
  * Ученик долази да ради, не да гледа статистику: два велика поља воде у
- * збирку и на цео тест, а резултат по целинама стоји у једном реду испод, да
- * се види шта је остало неурађено.
+ * збирку и на цео тест, а резултат по целинама стоји испод, да се види шта је
+ * остало неурађено. Целине су у колони свог нивоа, као у збирци: ученик ради
+ * један ниво и тражи га на једном месту, а не расутог по редовима.
  */
 export default function DashboardPage({ user }: { user: AuthUser }) {
   const [, navigate] = useLocation();
@@ -41,7 +42,7 @@ export default function DashboardPage({ user }: { user: AuthUser }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Tile
-          mark="121–240"
+          mark="1–450"
           title="Збирка"
           note="Задаци из збирке по целинама, са објашњењем после сваког одговора"
           onClick={() => navigate("/vezbanje")}
@@ -57,25 +58,52 @@ export default function DashboardPage({ user }: { user: AuthUser }) {
       {stats ? (
         <section>
           <h2 className="mb-3 text-sm font-medium text-muted-foreground">Најбољи резултат по целинама</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {stats.blockScores.map((b) => (
-              <button
-                key={b.key}
-                type="button"
-                onClick={() => navigate(`/vezbanje/celina?blok=${encodeURIComponent(b.key)}`)}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:border-primary/60"
-              >
-                <span>{b.label}</span>
-                <span className={b.bestScore === null ? "text-muted-foreground" : "font-semibold text-primary"}>
-                  {b.bestScore === null ? "—" : `${b.bestScore}%`}
-                </span>
-              </button>
+          {/* На телефону три колоне не стају, па нивои иду један испод другог. */}
+          <div className="grid gap-5 md:grid-cols-3">
+            {byLevel(stats.blockScores).map((group) => (
+              <div key={group.level} className="space-y-2">
+                <h3 className="text-sm font-semibold">{group.title}</h3>
+                {group.blocks.map((b) => (
+                  <button
+                    key={b.key}
+                    type="button"
+                    onClick={() => navigate(`/vezbanje/celina?blok=${encodeURIComponent(b.key)}`)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:border-primary/60"
+                  >
+                    <span>{b.area}</span>
+                    <span className={b.bestScore === null ? "text-muted-foreground" : "font-semibold text-primary"}>
+                      {b.bestScore === null ? "—" : `${b.bestScore}%`}
+                    </span>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </section>
       ) : null}
     </div>
   );
+}
+
+type BlockScore = DashboardStats["blockScores"][number];
+
+/**
+ * Сервер шаље целине редом из збирке, са натписом „Основни ниво — Геометрија“.
+ * Ниво иде у наслов колоне, а на дугмету остаје само област.
+ */
+function byLevel(scores: BlockScore[]) {
+  const groups: { level: string; title: string; blocks: (BlockScore & { area: string })[] }[] = [];
+  for (const score of scores) {
+    const level = score.key.split("-")[0]!;
+    const [title, area] = score.label.split(" — ");
+    let group = groups.find((g) => g.level === level);
+    if (!group) {
+      group = { level, title: title ?? level, blocks: [] };
+      groups.push(group);
+    }
+    group.blocks.push({ ...score, area: area ?? score.label });
+  }
+  return groups;
 }
 
 /** Велико поље: велика мета за прст, исто на телефону и на рачунару. */
