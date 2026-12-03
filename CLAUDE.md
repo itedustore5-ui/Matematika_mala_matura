@@ -127,12 +127,12 @@ docs/ISTRAZIVANJE.md      aplikacija kao instrument merenja
 - **`parts`** deo može biti `choice`, `grid` ili `fill` — „а) обој кружић,
   б) упиши број“ je najčešći oblik u matematici.
 - **`open`** (obrazloži) se ne boduje; učenik se sam oceni prema modelu.
-- **`showWork`** = „Прикажи поступак“ (92 zadatka naprednog nivoa, zadaci
-  17–20 u testovima). Server boduje rezultat; klijent daje polje za postupak,
+- **`showWork`** = „Прикажи поступак“ (51 zadatak srednjeg i 92 naprednog
+  nivoa, zadaci 17–20 u testovima; spisak je iz skena zbirke, jer fraza nije u
+  tekstu zadatka). Server boduje rezultat; klijent daje polje za postupak,
   posle provere prikazuje primer ispravnog postupka po koracima (`explanation`,
   redovi razdvojeni `\n`; u testovima zvanični primer iz uputstva) i traži
   samoprocenu. Na ispitu bod nosi samo rezultat uz ispravan postupak.
-  Srednji nivo još nema ovu oznaku.
 - **`halfPointAllowsWrong`** — pola boda i uz jednu pogrešnu stavku, samo gde
   uputstvo tako kaže (2021/16). Pola boda koje uputstvo daje za deo postupka
   (npr. 2025/19, 2024/20, 2023/20, 2021/19) aplikacija ne dodeljuje.
