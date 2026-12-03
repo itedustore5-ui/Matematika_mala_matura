@@ -12,7 +12,7 @@ import {
   isScored,
   type BlockKey,
 } from "../data/types";
-import { revealQuestion, sanitizeQuestion, scoreAnswer } from "../lib/scoring";
+import { fieldMarks, revealQuestion, sanitizeQuestion, scoreAnswer } from "../lib/scoring";
 import { recordItems, sanitizeClientInfo } from "../lib/attempt-items";
 import { canPractice, getSettings, phaseForAttempt } from "../lib/study";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
@@ -129,6 +129,7 @@ router.post("/check", requireAuth, async (req, res) => {
     // Задаци слободног одговора немају тачан одговор који се може проверити,
     // па се враћа null — ученик сам процењује уз приказани модел одговора.
     correct: isScored(question) ? scoreAnswer(question, answer) : null,
+    marks: isScored(question) ? fieldMarks(question, answer) : null,
     reveal: revealQuestion(question),
   });
 });

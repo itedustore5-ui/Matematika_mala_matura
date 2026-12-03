@@ -122,6 +122,10 @@ export function ExamPage() {
     () => (result ? new Map(result.results.map((r) => [r.id, r.points])) : null),
     [result],
   );
+  const marks = useMemo(
+    () => (result ? new Map(result.results.map((r) => [r.id, r.marks])) : null),
+    [result],
+  );
 
   async function submit() {
     if (!exam) return;
@@ -202,6 +206,7 @@ export function ExamPage() {
             onChange={(value) => setAnswers((prev) => ({ ...prev, [q.id]: value }))}
             reveal={reveal?.get(q.id)}
             correct={points ? points.get(q.id) === q.points : undefined}
+            marks={marks?.get(q.id)}
             earnedPoints={points?.get(q.id)}
           />
         ))}

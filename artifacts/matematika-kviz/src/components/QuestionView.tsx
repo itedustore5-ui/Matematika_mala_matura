@@ -1,7 +1,15 @@
 import { Fragment, useMemo, useReducer, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import type { DataTable, Question, QuestionPart, Revealed, TableCell } from "@/lib/api";
+import type {
+  DataTable,
+  FieldMark,
+  FieldMarks,
+  Question,
+  QuestionPart,
+  Revealed,
+  TableCell,
+} from "@/lib/api";
 
 /**
  * Приказ једног задатка.
@@ -23,6 +31,8 @@ type Props = {
   onChange: (value: string) => void;
   reveal?: Revealed;
   correct?: boolean;
+  /** Која су поља за упис тачна; стиже са сервера уз проверу. */
+  marks?: FieldMarks | null;
   earnedPoints?: number;
   /** Сопствена оцена за задатке писања; null док ученик не одлучи. */
   selfMark?: boolean | null;
@@ -150,6 +160,7 @@ export function QuestionView({
   onChange,
   reveal,
   correct,
+  marks,
   earnedPoints,
   selfMark,
   onSelfMark,
@@ -231,6 +242,7 @@ export function QuestionView({
         onChange={onChange}
         locked={locked}
         reveal={reveal}
+        marks={marks ?? undefined}
       />
 
       {reveal ? (
@@ -525,22 +537,41 @@ function GridTable({
  * знакови се зато у упису замењују зарезом — иначе би ученик који их откуца
  * поцепао свој одговор на погрешна поља.
  */
+const MARK_CIRCLE: Record<FieldMark, CircleState> = { ok: "correct", bad: "wrong", empty: "empty" };
+const MARK_TEXT: Record<FieldMark, string> = { ok: "тачно", bad: "нетачно", empty: "без одговора" };
+
+/**
+ * После провере свако поље добија кружић као у задацима „обој кружић“:
+ * зелен тачно, црвен погрешно, празан без одговора. Задатак је тачан тек кад
+ * су сва поља тачна, али ученик види шта је од њега већ знао. Ознаке шаље
+ * сервер; овде се само боје.
+ */
 function FillFields({
   fields,
   answer,
   onChange,
   locked,
+  marks,
 }: {
   fields: { label: string; suffix?: string }[];
   answer: string;
   onChange: (v: string) => void;
   locked: boolean;
+  marks?: FieldMark[];
 }) {
   const parts = answer.split("|");
   return (
     <div className="space-y-3">
-      {fields.map((field, i) => (
+      {fields.map((field, i) => {
+        const mark = locked ? marks?.[i] : undefined;
+        return (
         <label key={i} className="flex flex-wrap items-baseline gap-2">
+          {mark ? (
+            <span className="self-center">
+              <Circle state={MARK_CIRCLE[mark]} size={16} />
+              <span className="sr-only">{MARK_TEXT[mark]}</span>
+            </span>
+          ) : null}
           {/* Натпис који се завршава знаком („$x =$“, „Одговор:“) или је
               почетак реченице са јединицом после поља не добија двотачку. */}
           {field.label ? (
@@ -568,7 +599,13 @@ function FillFields({
               next[i] = e.target.value.replace(/[|;]/g, ",");
               onChange(next.every((v) => v.trim() === "") ? "" : next.join("|"));
             }}
-            className="min-h-11 w-32 min-w-[8rem] flex-1 border-0 border-b border-muted-foreground/60 bg-transparent px-1 py-1 text-[17px] outline-none focus:border-foreground disabled:opacity-70 sm:max-w-xs"
+            className={`min-h-11 w-32 min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-1 text-[17px] outline-none focus:border-foreground disabled:opacity-70 sm:max-w-xs ${
+              mark === "ok"
+                ? "border-b-2 border-emerald-500"
+                : mark === "bad"
+                  ? "border-b-2 border-rose-500"
+                  : "border-b border-muted-foreground/60"
+            }`}
           />
           {field.suffix ? (
             <span className="whitespace-pre-line text-[15px]">
@@ -576,7 +613,8 @@ function FillFields({
             </span>
           ) : null}
         </label>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -591,12 +629,14 @@ function PartView({
   onChange,
   locked,
   reveal,
+  marks,
 }: {
   part: QuestionPart;
   answer: string;
   onChange: (v: string) => void;
   locked: boolean;
   reveal?: { correctAnswer: number } | { correctCells: number[][] } | { correctFields: string[][] };
+  marks?: FieldMark[];
 }) {
   if (part.kind === "fill") {
     const correctFields = reveal && "correctFields" in reveal ? reveal.correctFields : undefined;
@@ -606,7 +646,13 @@ function PartView({
           {part.label ? <span className="mr-1 font-medium">{part.label}</span> : null}
           <Rich text={part.text} />
         </p>
-        <FillFields fields={part.fields} answer={answer} onChange={onChange} locked={locked} />
+        <FillFields
+          fields={part.fields}
+          answer={answer}
+          onChange={onChange}
+          locked={locked}
+          marks={marks}
+        />
         {correctFields ? (
           <p className="text-sm text-muted-foreground">
             Тачно:{" "}
@@ -720,6 +766,7 @@ function Body({
   onChange,
   locked,
   reveal,
+  marks,
 }: {
   question: Question;
   answer: string;
@@ -727,6 +774,7 @@ function Body({
   onChange: (v: string) => void;
   locked: boolean;
   reveal?: Revealed;
+  marks?: FieldMarks;
 }) {
   switch (question.type) {
     // ── Обој кружић испред тачног одговора ────────────────────────────────
@@ -819,6 +867,7 @@ function Body({
           answer={answer}
           onChange={onChange}
           locked={locked}
+          marks={marks?.fields}
         />
       );
 
@@ -1149,6 +1198,7 @@ function Body({
               onChange={(v) => setPart(i, v)}
               locked={locked}
               reveal={reveal?.correctParts?.[i]}
+              marks={marks?.parts?.[i] ?? undefined}
             />
           ))}
         </div>

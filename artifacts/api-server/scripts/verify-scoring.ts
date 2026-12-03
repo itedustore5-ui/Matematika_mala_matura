@@ -24,7 +24,7 @@ import {
   type Part,
   type Question,
 } from "../src/data/types";
-import { sanitizeQuestion, scoreAnswer } from "../src/lib/scoring";
+import { fieldMarks, sanitizeQuestion, scoreAnswer, type FieldMarks } from "../src/lib/scoring";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const imagesDir = path.resolve(here, "../../matematika-kviz/public/images");
@@ -322,6 +322,18 @@ for (const q of questions) {
   if (correct === null) continue;
   if (!scoreAnswer(q, correct)) fail(q, "тачан одговор није признат");
   if (scoreAnswer(q, "")) fail(q, "празан одговор је признат као тачан");
+
+  // Ознаке поља после провере морају да се слажу са бодом: ученик који види
+  // сва поља зелена, а нема поен, не зна шта је погрешио.
+  const allMarks = (m: FieldMarks | null) => [...(m?.fields ?? []), ...(m?.parts ?? []).flatMap((p) => p ?? [])];
+  if (allMarks(fieldMarks(q, correct)).some((m) => m !== "ok")) fail(q, "тачан одговор има поље које није зелено");
+  if (allMarks(fieldMarks(q, "")).some((m) => m !== "empty")) fail(q, "празан одговор има означено поље");
+  if (q.type === "fill" && q.fields.length > 1) {
+    const answer = q.fields.map((f, j) => (j === 0 ? "???" : f.accepted[0])).join("|");
+    const marks = fieldMarks(q, answer)?.fields ?? [];
+    if (marks[0] !== "bad" || marks.slice(1).some((m) => m !== "ok") || scoreAnswer(q, answer))
+      fail(q, "погрешно прво поље није једино означено као погрешно");
+  }
 
   // Сваки прихватљив облик мора стварно да прође — облик који нормализација
   // поквари (нпр. тачка на крају, зарез) изгледа прихваћено, а није.

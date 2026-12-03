@@ -123,7 +123,10 @@ docs/ISTRAZIVANJE.md      aplikacija kao instrument merenja
   Znak dolar se u tekstu zato ne piše kao „$“ nego rečju.
 - **`fill`** polje ima `label` (tekst pre), opciono `suffix` (tekst posle, npr.
   „динара.“) i `accepted` — sve prihvatljive oblike; prvi se prikazuje kao
-  tačan.
+  tačan. Posle provere server šalje i ocenu svakog polja (`fieldMarks`:
+  tačno/netačno/prazno, i za polja u delovima), a klijent je samo prikazuje
+  kružićem pored polja. Bod ostaje sve-ili-ništa; `verify:scoring` proverava da
+  se ocene slažu sa bodom.
 - **`parts`** deo može biti `choice`, `grid` ili `fill` — „а) обој кружић,
   б) упиши број“ je najčešći oblik u matematici.
 - **`open`** (obrazloži) se ne boduje; učenik se sam oceni prema modelu.

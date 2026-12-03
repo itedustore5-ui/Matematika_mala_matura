@@ -3,7 +3,7 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, quizAttempts } from "@workspace/db";
 import { examByKey, examSummaries } from "../data/exams";
 import { isScored } from "../data/types";
-import { revealQuestion, sanitizeQuestion } from "../lib/scoring";
+import { fieldMarks, revealQuestion, sanitizeQuestion } from "../lib/scoring";
 import { scoreExam, scoreExamAnswer } from "../lib/exam-scoring";
 import { recordItems, sanitizeClientInfo } from "../lib/attempt-items";
 import { assignedExam, canMeasure, getSettings, phaseForAttempt } from "../lib/study";
@@ -251,6 +251,7 @@ router.post("/exams/:key/attempts", requireAuth, async (req, res) => {
         id: q.id,
         points: scoreExamAnswer(q, answerMap.get(q.id) ?? ""),
         maxPoints: q.points,
+        marks: fieldMarks(q, answerMap.get(q.id) ?? ""),
       })),
     });
   } catch (err) {

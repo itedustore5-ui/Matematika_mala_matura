@@ -107,11 +107,18 @@ export type Revealed = {
   unacceptable?: string;
 };
 
+/** Ознака поља за упис после провере, са сервера. */
+export type FieldMark = "ok" | "bad" | "empty";
+
+/** Ознаке поља задатка: за допуну `fields`, за задатак из делова `parts`. */
+export type FieldMarks = { fields?: FieldMark[]; parts?: (FieldMark[] | null)[] };
+
 /** Одговор на проверу једног задатка; `correct` је null за задатке писања. */
 export type CheckResult = {
   id: number;
   scored: boolean;
   correct: boolean | null;
+  marks: FieldMarks | null;
   reveal: Revealed;
 };
 
@@ -133,7 +140,7 @@ export type ExamAttemptResult = {
   percentage: number;
   createdAt: string;
   reveal: Revealed[];
-  results: { id: number; points: number; maxPoints: number }[];
+  results: { id: number; points: number; maxPoints: number; marks: FieldMarks | null }[];
 };
 
 export type CatalogBlock = {

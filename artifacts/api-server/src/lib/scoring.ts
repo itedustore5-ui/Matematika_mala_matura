@@ -263,6 +263,38 @@ export function scoreAnswer(question: Question, answer: string): boolean {
   }
 }
 
+/** Ознака једног поља за упис после провере. */
+export type FieldMark = "ok" | "bad" | "empty";
+
+export type FieldMarks = { fields?: FieldMark[]; parts?: (FieldMark[] | null)[] };
+
+const markFields = (fields: FillField[], answer: string): FieldMark[] => {
+  const given = answer.split("|");
+  return fields.map((field, i) => {
+    const mine = given[i] ?? "";
+    if (mine.trim() === "") return "empty";
+    return fieldAccepted(field.accepted, mine) ? "ok" : "bad";
+  });
+};
+
+/**
+ * Која су поља тачна, за приказ после провере: ученик види шта је од задатка
+ * већ знао и шта треба да понови. Бод остаје све-или-ништа (`scoreAnswer`).
+ * Ознаке рачуна сервер, као и бод, а клијент их само боји. Кружићи у табелама
+ * то већ показују сами, па ознаке постоје само за поља за упис.
+ */
+export function fieldMarks(question: Question, answer: string): FieldMarks | null {
+  if (question.type === "fill") return { fields: markFields(question.fields, answer) };
+  if (question.type === "parts") {
+    const given = splitParts(answer, question.parts.length);
+    const parts = question.parts.map((part, i) =>
+      part.kind === "fill" ? markFields(part.fields, given[i]!) : null,
+    );
+    return parts.some((p) => p !== null) ? { parts } : null;
+  }
+  return null;
+}
+
 /** Табела онако како је види ученик — без тачних поља. */
 export type SanitizedGrid = {
   rows: string[];
