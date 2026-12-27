@@ -50,6 +50,14 @@ isključivo iz „Упутства за прегледање“. Na svakoj stran
 sme javno objavljivati bez saglasnosti Zavoda — **ako su testovi u repou, repo
 mora biti privatan.**
 
+## Verzija sa studijom
+
+Ovo je verzija **bez istraživačkog dela**. Verzija sa njim (strana „Студија“,
+kontrolna i eksperimentalna grupa, T0/T30/T90, izvoz) sačuvana je 2026-12-27 u
+`C:\masaze\Matematika_mala_matura_sa_studijom`, bez veze sa GitHub-om. Tabele i
+kolone studije u postojećoj bazi nisu brisane, samo ih ovaj kod ne koristi. Zato
+migracija `0002` ovde ne postoji.
+
 ## Komande
 
 ```bash
@@ -64,9 +72,8 @@ Iz `artifacts/api-server`, ili sa `pnpm --filter @workspace/api-server run <x>`:
 |---|---|
 | `verify:scoring` | proverava sve zadatke: strukturu, bodovanje, svaki prihvatljiv oblik odgovora i da tačan odgovor ne curi ka klijentu |
 | `verify:exams` | isto za testove sa prethodnih završnih ispita + zbir poena |
-| `verify:study` | nacrt studije: latinski kvadrat, veličine grupa, forme, pravila izvoza |
 | `verify:tekst` | da nijedan tekst u kodu ne meša ćirilicu i latinicu |
-| `probni-prolaz` | ceo tok kroz pokrenut server, kao pravi ispitanici; briše za sobom |
+| `probni-prolaz` | ceo tok kroz pokrenut server, kao pravi učenik; briše za sobom |
 | `migrate` | primenjuje SQL migracije iz `lib/db/migrations/` |
 | `seed` | prvi admin nalog (`ADMIN_INITIAL_PASSWORD`) |
 | `reset-password <korisnik>` | promena lozinke (`NEW_PASSWORD`); bez argumenta lista naloge |
@@ -100,15 +107,14 @@ artifacts/api-server/     Express 5, Drizzle, HMAC-SHA256 tokeni
   src/data/exams/           testovi sa završnog ispita
   src/lib/scoring.ts        bodovanje vežbanja + sanitizacija + poređenje upisa
   src/lib/exam-scoring.ts   bodovanje ispita (delimični poeni)
-  src/lib/study.ts          faze, grane, rotacija formi, ko sme šta
-  src/routes/               auth, quiz, exams, admin, research, export, health
+  src/lib/work-photo.ts     postupak sa slike: prepis, obrazloženje, predlog bodova
+  src/routes/               auth, quiz, exams, work-photo, admin, health
   scripts/                  verify:*, migrate, seed, backup, probni-prolaz
 artifacts/matematika-kviz/ React 19 + Vite + wouter + Tailwind v4 + KaTeX
   src/components/QuestionView.tsx   prikaz svih tipova zadataka i formula
   public/images/            prilozi (isečci iz skena i SVG crteži)
 lib/db/                   Drizzle šema + SQL migracije + Supabase CA
 docs/DEPLOY.md            Supabase + Render, korak po korak
-docs/ISTRAZIVANJE.md      aplikacija kao instrument merenja
 ```
 
 ## Model zadatka
@@ -178,6 +184,14 @@ uključuje RLS i oduzima prava ulogama `anon`/`authenticated` — bez toga
 Supabase-ov javni REST API izlaže naloge učenika.
 
 **Izmišljeni zadaci i testovi se ne unose.**
+
+**Predlog bodova sa slike nije bod.** Ne upisuje se u pokušaj i ne menja
+rezultat. Model prvo prepisuje sliku bez uvida u zadatak, pa tek onda ocenjuje
+prepis; bodove iz ocene izvodi server (`suggestPoints`), a pola boda samo gde
+uputstvo daje uslov (`halfPointWork`). Slika se ne čuva i ne ide u dnevnik.
+
+**Samo besplatni servisi.** Google Gemini ne dolazi u obzir: njegovi uslovi
+zabranjuju aplikacije za mlađe od 18 godina.
 
 ## Mobilni prikaz je obavezan
 

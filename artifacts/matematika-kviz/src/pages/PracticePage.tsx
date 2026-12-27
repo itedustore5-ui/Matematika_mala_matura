@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { QuestionView } from "@/components/QuestionView";
 import {
   api,
   blockLabel,
-  clientInfo,
   type AnswerMap,
   type AttemptResult,
   type CheckResult,
@@ -38,22 +37,6 @@ export default function PracticePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Време по задатку: дуго задржавање уз тачан одговор значи несигурно знање,
-  // и такве ставке прве „падну“ на каснијем мерењу. Мери се задржавање на
-  // екрану, не тачно време размишљања — груба, али једина доступна мера.
-  const sessionStart = useRef(new Date().toISOString());
-  const enteredAt = useRef(Date.now());
-  const timePerQuestion = useRef<Record<number, number>>({});
-
-  useEffect(() => {
-    const shown = questions[current]?.id;
-    enteredAt.current = Date.now();
-    return () => {
-      if (shown === undefined) return;
-      const spent = Date.now() - enteredAt.current;
-      timePerQuestion.current[shown] = (timePerQuestion.current[shown] ?? 0) + spent;
-    };
-  }, [current, questions]);
   const [finished, setFinished] = useState<AttemptResult | null>(null);
 
   useEffect(() => {
@@ -108,21 +91,9 @@ export default function PracticePage() {
     setBusy(true);
     setError("");
     try {
-      // Задржавање на задатку који је тренутно на екрану још није уписано у
-      // ref (то ради чишћење ефекта), па се додаје овде.
-      const shown = questions[current]?.id;
-      if (shown !== undefined) {
-        timePerQuestion.current[shown] =
-          (timePerQuestion.current[shown] ?? 0) + (Date.now() - enteredAt.current);
-      }
-
       const payload = questions
         .filter((q) => checks[q.id])
-        .map((q) => ({
-          questionId: q.id,
-          answer: answers[q.id] ?? "",
-          timeSpentMs: timePerQuestion.current[q.id] ?? null,
-        }));
+        .map((q) => ({ questionId: q.id, answer: answers[q.id] ?? "" }));
 
       if (payload.length === 0) {
         navigate("/vezbanje");
@@ -131,14 +102,7 @@ export default function PracticePage() {
 
       const attempt = await api<AttemptResult>("/attempts", {
         method: "POST",
-        body: JSON.stringify({
-          answers: payload,
-          // Збир вежбања између мерења је доза интервенције; без ње се може
-          // рећи само да је резултат опао, што би се десило и без апликације.
-          startedAt: sessionStart.current,
-          durationMs: Date.now() - new Date(sessionStart.current).getTime(),
-          clientInfo: clientInfo(),
-        }),
+        body: JSON.stringify({ answers: payload }),
       });
       setFinished(attempt);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -232,6 +196,7 @@ export default function PracticePage() {
           reveal={check?.reveal}
           correct={check?.correct ?? undefined}
           marks={check?.marks}
+          workPhoto={check?.workPhoto ? {} : undefined}
           selfMark={selfMarks[question.id] ?? null}
           onSelfMark={(value) =>
             setSelfMarks((prev) => ({ ...prev, [question.id]: value }))

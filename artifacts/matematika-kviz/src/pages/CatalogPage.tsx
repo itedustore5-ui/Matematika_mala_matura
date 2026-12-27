@@ -47,17 +47,6 @@ export default function CatalogPage() {
         </p>
       </header>
 
-      {/*
-        Вежбање је интервенција у студији; контролна грана га не добија. Уместо
-        да екран остане празан или да дугмад ништа не раде, ученик добија разлог
-        — саму заштиту носи сервер, не ово што се овде приказује.
-      */}
-      {!catalog.practiceAllowed ? (
-        <p className="rounded-xl border border-border bg-card px-5 py-4 text-[15px] leading-relaxed">
-          {catalog.practiceReason}
-        </p>
-      ) : null}
-
       {catalog.levels.map((level) => {
         const blocks = catalog.blocks.filter((b) => b.level === level.key);
         return (
@@ -70,7 +59,7 @@ export default function CatalogPage() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {blocks.map((block) => {
-                  const empty = block.questionCount === 0 || !catalog.practiceAllowed;
+                  const empty = block.questionCount === 0;
                   return (
                     <button
                       key={block.key}

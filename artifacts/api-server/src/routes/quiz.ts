@@ -13,8 +13,7 @@ import {
   type BlockKey,
 } from "../data/types";
 import { fieldMarks, revealQuestion, sanitizeQuestion, scoreAnswer } from "../lib/scoring";
-import { recordItems, sanitizeClientInfo } from "../lib/attempt-items";
-import { canPractice, getSettings, phaseForAttempt } from "../lib/study";
+import { workPhotoEnabled } from "../lib/work-photo";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -38,15 +37,8 @@ async function practiceAttempts(userId: number) {
 router.get("/catalog", requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user;
   const attempts = await practiceAttempts(user.id);
-  const settings = await getSettings();
-
-  // Каталог се приказује и кад вежбање није допуштено, али са разлогом —
-  // ученик треба да зна зашто, а не да наиђе на празан екран.
-  const practice = canPractice(user, settings);
 
   res.json({
-    practiceAllowed: practice.ok,
-    practiceReason: practice.ok ? null : practice.reason,
     // Сва три нивоа, и они без унетих задатака: ученик треба да види да
     // средњи и напредни ниво постоје, а не да закључи да их на испиту нема.
     levels: LEVELS,
@@ -73,18 +65,7 @@ router.get("/catalog", requireAuth, async (req, res) => {
 });
 
 // ── Задаци за вежбање ─────────────────────────────────────────────────────
-router.get("/questions", requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user;
-  const settings = await getSettings();
-
-  // Иста провера као при предаји: без ње би контролна грана могла да вежба
-  // тако што сама позове ову путању.
-  const allowedToPractice = canPractice(user, settings);
-  if (!allowedToPractice.ok) {
-    res.status(403).json({ message: allowedToPractice.reason });
-    return;
-  }
-
+router.get("/questions", requireAuth, (req, res) => {
   const { block } = req.query as Record<string, string | undefined>;
   if (!isBlockKey(block)) {
     res.status(400).json({ message: "Потребно је изабрати целину збирке." });
@@ -100,19 +81,7 @@ router.get("/questions", requireAuth, async (req, res) => {
 // уписује тек кад се целина заврши, преко `/attempts`. Да свака провера пише у
 // базу, једно вежбање од двадесет задатака било би двадесет покушаја и просек
 // на прегледу не би значио ништа.
-//
-// Провера гране мора да стоји и овде, не само на `/questions` и `/attempts`.
-// Ова рута враћа `revealQuestion` — тачан одговор и објашњење. Без провере би
-// контролна грана прошла кроз све бројеве задатака и прочитала цело решење, па
-// би добила исти третман као експериментална и поређење би нестало.
-router.post("/check", requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user;
-  const allowedToPractice = canPractice(user, await getSettings());
-  if (!allowedToPractice.ok) {
-    res.status(403).json({ message: allowedToPractice.reason });
-    return;
-  }
-
+router.post("/check", requireAuth, (req, res) => {
   const body = req.body as { questionId?: number; answer?: string };
   const question = questionById(Number(body.questionId));
 
@@ -130,6 +99,7 @@ router.post("/check", requireAuth, async (req, res) => {
     // па се враћа null — ученик сам процењује уз приказани модел одговора.
     correct: isScored(question) ? scoreAnswer(question, answer) : null,
     marks: isScored(question) ? fieldMarks(question, answer) : null,
+    workPhoto: workPhotoEnabled && question.showWork === true,
     reveal: revealQuestion(question),
   });
 });
@@ -138,23 +108,7 @@ router.post("/check", requireAuth, async (req, res) => {
 router.post("/attempts", requireAuth, async (req, res) => {
   try {
     const user = (req as AuthedRequest).user;
-    const settings = await getSettings();
-
-    // Скривање дугмета није заштита: контролна грана овде добија 403, ма како
-    // до путање дошла.
-    const allowedToPractice = canPractice(user, settings);
-    if (!allowedToPractice.ok) {
-      res.status(403).json({ message: allowedToPractice.reason });
-      return;
-    }
-
-    const body = req.body as {
-      answers?: { questionId: number; answer: string; timeSpentMs?: number }[];
-      startedAt?: string;
-      durationMs?: number;
-      clientInfo?: unknown;
-    };
-
+    const body = req.body as { answers?: { questionId: number; answer: string }[] };
     const given = Array.isArray(body.answers) ? body.answers : [];
     if (given.length === 0) {
       res.status(400).json({ message: "Нема предатих одговора." });
@@ -201,34 +155,8 @@ router.post("/attempts", requireAuth, async (req, res) => {
         percentage,
         passed: percentage >= 50,
         answers: given,
-        // Фазу уписује сервер из подешавања студије, никад клијент: иначе би
-        // ученик свој рад прогласио којом хоће фазом.
-        phase: phaseForAttempt(settings, "practice"),
-        startedAt: body.startedAt ? new Date(body.startedAt) : null,
-        durationMs: typeof body.durationMs === "number" ? Math.round(body.durationMs) : null,
-        clientInfo: sanitizeClientInfo(body.clientInfo),
       })
       .returning();
-
-    // Резултат по задатку — оно из чега се после чита шта је заборављено.
-    // Уписује се за сваки задатак целине, и за прескочене (празан одговор), да
-    // се зна шта је ученик видео.
-    await recordItems(
-      attempt!.id,
-      user.id,
-      relevant.map((q, i) => {
-        const answer = answerMap.get(q.id) ?? "";
-        return {
-          questionId: q.id,
-          questionType: q.type,
-          block,
-          answerRaw: answer,
-          isCorrect: isScored(q) ? scoreAnswer(q, answer) : false,
-          timeSpentMs: given.find((a) => Number(a.questionId) === q.id)?.timeSpentMs ?? null,
-          position: i + 1,
-        };
-      }),
-    );
 
     // Тек сада, пошто је одговор уписан, клијент сме да добије тачне одговоре.
     res.json({

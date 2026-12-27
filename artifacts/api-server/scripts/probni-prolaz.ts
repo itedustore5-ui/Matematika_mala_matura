@@ -1,21 +1,19 @@
 import "../src/lib/load-env";
 
-import { eq, inArray } from "drizzle-orm";
-import { attemptItems, db, pool, quizAttempts, users } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, pool, quizAttempts, users } from "@workspace/db";
+import { exams } from "../src/data/exams";
 import { questions } from "../src/data/questions";
-import { blockOf } from "../src/data/types";
+import { BLOCKS, blockOf } from "../src/data/types";
 
 /**
- * Пробни пролаз кроз цео ток, као прави испитаници.
- *
- * Двоје-троје људи кроз апликацију па провера да су подаци стигли тачно.
- * Грешка нађена на троје је непријатност; нађена на целом одељењу је изгубљено
- * мерење. Ово ради исто, само аутоматски — против покренутог сервера.
+ * Пробни пролаз кроз цео ток, као прави ученик: вежбање, провера, предаја и
+ * цео тест, против покренутог сервера.
  *
  *   pnpm --filter @workspace/api-server run probni-prolaz
  *   BASE_URL=http://localhost:5099 pnpm --filter @workspace/api-server run probni-prolaz
  *
- * Пробне налоге на крају брише, заједно са свим што су уписали.
+ * Пробни налог на крају брише, заједно са свим што је уписао.
  */
 
 const BASE = (process.env.BASE_URL ?? "http://localhost:5000").replace(/\/$/, "");
@@ -23,10 +21,8 @@ const ADMIN = process.env.PROBA_ADMIN ?? "admin";
 const ADMIN_PASSWORD = process.env.ADMIN_INITIAL_PASSWORD ?? "";
 const PROBA_PASSWORD = "probni-prolaz-2026";
 
-const NALOZI = [
-  { username: "proba.kontrola", fullName: "Проба Контрола", arm: "kontrolna" as const },
-  { username: "proba.eksper", fullName: "Проба Експеримент", arm: "eksperimentalna" as const },
-];
+const NALOG = "proba.ucenik";
+const TEST = exams[0]!;
 
 // Целина и задаци се бирају из збирке, а не уписују руком: руком уписани бројеви
 // пренети из географије овде су показивали на погрешне задатке и целине.
@@ -88,93 +84,29 @@ async function main() {
   const adminToken = await login(ADMIN, ADMIN_PASSWORD);
   ok("админ пријава");
 
-  // ── Припрема пробних налога ──────────────────────────────────────────────
-  // Ако су остали од ранијег пролаза, бришу се: лозинка им можда више није та,
-  // а и подаци од прошлог пута не смеју да уђу у ову проверу.
-  const ranije = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(inArray(users.username, NALOZI.map((n) => n.username)));
-  if (ranije.length > 0) {
-    await db.delete(users).where(inArray(users.id, ranije.map((r) => r.id)));
-  }
-
-  for (const n of NALOZI) {
-    await call(
-      "/admin/users",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          username: n.username,
-          password: PROBA_PASSWORD,
-          fullName: n.fullName,
-          role: "student",
-          active: true,
-          neverExpires: true,
-          quizOnce: false,
-        }),
-      },
-      adminToken,
-    );
-  }
-
-  const svi = (await call("/admin/users", {}, adminToken)).body as { id: number; username: string }[];
-  const idOf = (u: string) => svi.find((x) => x.username === u)!.id;
-
-  for (const n of NALOZI) {
-    const res = await call(
-      "/research/enroll",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          userIds: [idOf(n.username)],
-          studyArm: n.arm,
-          classGroup: "VIII-проба",
-        }),
-      },
-      adminToken,
-    );
-    if (res.status !== 200) bad(`уписивање ${n.username}: ${res.status}`);
-  }
-  ok("уписивање у студију");
-
-  // ── Контролна грана не сме да вежба ──────────────────────────────────────
-  const kToken = await login("proba.kontrola", PROBA_PASSWORD);
-
-  const kCatalog = await call("/catalog", {}, kToken);
-  if (kCatalog.body.practiceAllowed !== false) bad("каталог контролној грани дозвољава вежбање");
-  else ok("каталог: контролна грана види разлог, не дугмад");
-
-  const kQuestions = await call(`/questions?block=${BLOCK}`, {}, kToken);
-  if (kQuestions.status !== 403) bad(`GET /questions контролној грани враћа ${kQuestions.status}, а мора 403`);
-  else ok("GET /questions: 403 за контролну грану");
-
-  const kAttempt = await call(
-    "/attempts",
-    { method: "POST", body: JSON.stringify({ answers: [{ questionId: IZBOR.id, answer: "0" }] }) },
-    kToken,
+  // ── Пробни налог ─────────────────────────────────────────────────────────
+  // Ако је остао од ранијег пролаза, брише се: лозинка му можда више није та.
+  await db.delete(users).where(eq(users.username, NALOG));
+  const napravljen = await call(
+    "/admin/users",
+    {
+      method: "POST",
+      body: JSON.stringify({ username: NALOG, password: PROBA_PASSWORD, fullName: "Проба Ученик", role: "student" }),
+    },
+    adminToken,
   );
-  if (kAttempt.status !== 403) bad(`POST /attempts контролној грани враћа ${kAttempt.status}, а мора 403`);
-  else ok("POST /attempts: 403 за контролну грану");
+  if (napravljen.status !== 200) throw new Error(`Пробни налог није направљен: ${napravljen.body?.message}`);
+  const token = await login(NALOG, PROBA_PASSWORD);
+  ok("налог ученика и пријава");
 
-  // `/check` враћа тачан одговор и објашњење. Ако није затворена, контролна
-  // грана прође кроз све бројеве задатака и прочита цело решење — тиме добија
-  // исти третман као експериментална и поређење нестаје.
-  const kCheck = await call(
-    "/check",
-    { method: "POST", body: JSON.stringify({ questionId: IZBOR.id, answer: "0" }) },
-    kToken,
-  );
-  if (kCheck.status !== 403) {
-    bad(`POST /check контролној грани враћа ${kCheck.status}, а мора 403 — цуре тачни одговори`);
-  } else ok("POST /check: 403 за контролну грану");
+  // ── Вежбање ──────────────────────────────────────────────────────────────
+  const katalog = await call("/catalog", {}, token);
+  if (katalog.body?.blocks?.length !== BLOCKS.length) bad("каталог не враћа све целине");
+  else ok(`каталог: ${BLOCKS.length} целина`);
 
-  // ── Експериментална грана вежба ──────────────────────────────────────────
-  const eToken = await login("proba.eksper", PROBA_PASSWORD);
-
-  const eQuestions = await call(`/questions?block=${BLOCK}`, {}, eToken);
-  if (eQuestions.status !== 200) bad(`GET /questions експерименталној грани враћа ${eQuestions.status}`);
-  const pitanja = (Array.isArray(eQuestions.body) ? eQuestions.body : []) as { id: number; type: string }[];
+  const zadaci = await call(`/questions?block=${BLOCK}`, {}, token);
+  if (zadaci.status !== 200) bad(`GET /questions враћа ${zadaci.status}`);
+  const pitanja = (Array.isArray(zadaci.body) ? zadaci.body : []) as { id: number; type: string }[];
   ok(`GET /questions: ${pitanja.length} задатака`);
 
   // Тачан одговор не сме да стигне пре него што ученик одговори. Гледа се
@@ -193,18 +125,18 @@ async function main() {
     "explanation",
     "acceptable",
   ]);
-  const curi = new Set<string>();
-  const walk = (value: unknown) => {
-    if (Array.isArray(value)) value.forEach(walk);
+  const curi = (value: unknown, nadjeno = new Set<string>()): Set<string> => {
+    if (Array.isArray(value)) value.forEach((v) => curi(v, nadjeno));
     else if (value && typeof value === "object") {
       for (const [k, v] of Object.entries(value)) {
-        if (leaked.has(k)) curi.add(k);
-        walk(v);
+        if (leaked.has(k)) nadjeno.add(k);
+        curi(v, nadjeno);
       }
     }
+    return nadjeno;
   };
-  walk(pitanja);
-  if (curi.size > 0) bad(`задатак носи поља ${[...curi].join(", ")} пре одговора`);
+  const uVezbanju = curi(pitanja);
+  if (uVezbanju.size > 0) bad(`задатак носи поља ${[...uVezbanju].join(", ")} пре одговора`);
   else ok("тачни одговори не излазе пре предаје");
 
   // Провера једног одговора: тачан одговор из збирке мора да прође, промењен
@@ -214,12 +146,12 @@ async function main() {
   const cOk = await call(
     "/check",
     { method: "POST", body: JSON.stringify({ questionId: IZBOR.id, answer: tacan }) },
-    eToken,
+    token,
   );
   const cBad = await call(
     "/check",
     { method: "POST", body: JSON.stringify({ questionId: IZBOR.id, answer: netacan }) },
-    eToken,
+    token,
   );
   if (cOk.body?.correct !== true || cBad.body?.correct !== false) {
     bad(`POST /check не разликује тачан и нетачан одговор на задатак ${IZBOR.id}`);
@@ -238,7 +170,7 @@ async function main() {
         ],
       }),
     },
-    eToken,
+    token,
   );
   if (mixed.status !== 400) bad(`предаја из две целине враћа ${mixed.status}, а мора 400`);
   else ok("предаја из две целине: 400");
@@ -254,14 +186,10 @@ async function main() {
         answers: izabrani.map((id) => ({
           questionId: id,
           answer: id === IZBOR.id ? tacan : "",
-          timeSpentMs: 4200,
         })),
-        startedAt: new Date(Date.now() - 90_000).toISOString(),
-        durationMs: 90_000,
-        clientInfo: { userAgent: "probni-prolaz", screen: "1920x1080", mobile: false },
       }),
     },
-    eToken,
+    token,
   );
   if (attempt.status !== 200) bad(`POST /attempts: ${attempt.status} ${attempt.body?.message}`);
   else ok(`покушај уписан: ${attempt.body.score}/${attempt.body.total}`);
@@ -276,78 +204,35 @@ async function main() {
     const [red] = await db.select().from(quizAttempts).where(eq(quizAttempts.id, attemptId));
     if (!red) bad("покушај није у бази");
     else {
-      if (red.phase !== "vezbanje") bad(`фаза покушаја је „${red.phase}“, а очекује се „vezbanje“`);
-      else ok("сервер је уписао фазу");
       if (red.block !== BLOCK) bad(`целина покушаја је „${red.block}“, а очекује се „${BLOCK}“`);
       else ok("сервер је уписао целину из броја задатка");
-      if (!red.durationMs) bad("трајање покушаја није уписано");
-      else ok(`трајање: ${Math.round(red.durationMs / 1000)} s`);
-      if (!red.clientInfo) bad("подаци о уређају нису уписани");
-      else ok("подаци о уређају уписани (без IP адресе)");
     }
-
-    const stavke = await db.select().from(attemptItems).where(eq(attemptItems.attemptId, attemptId));
-    if (stavke.length === 0) bad("нема редова у attempt_items — најважнија табела остаје празна");
-    else ok(`attempt_items: ${stavke.length} редова`);
-
-    // Време се бележи само за задатке на којима је ученик стварно био; за
-    // остале у скупу остаје празно и то је исправно.
-    const odgovoreni = new Set(izabrani);
-    const saVremenom = stavke.filter((s) => odgovoreni.has(s.questionId) && s.timeSpentMs !== null);
-    if (saVremenom.length !== odgovoreni.size) {
-      bad(`време по задатку уписано за ${saVremenom.length} од ${odgovoreni.size} одговорених`);
-    } else ok("време по задатку уписано");
   }
 
-  // ── Извоз ────────────────────────────────────────────────────────────────
-  // Без сагласности испитаник не улази у извоз — то је исправно, али би онда
-  // празан извоз прошао и да је покварен. Зато се сагласност овде даје, па се
-  // тражи да се псеудоним стварно појави.
-  const eId = idOf("proba.eksper");
-  const [eUser] = await db.select().from(users).where(eq(users.id, eId));
-  const eResearchId = eUser!.researchId!;
+  // ── Цео тест ─────────────────────────────────────────────────────────────
+  const lista = await call("/exams", {}, token);
+  if (lista.body?.length !== exams.length) bad(`листа тестова враћа ${lista.body?.length}, а унето је ${exams.length}`);
+  else ok(`листа тестова: ${exams.length}`);
 
-  await call(
-    `/research/participants/${eId}`,
-    { method: "PATCH", body: JSON.stringify({ consentResearch: true }) },
-    adminToken,
-  );
+  const test = await call(`/exams/${TEST.key}`, {}, token);
+  const uTestu = curi(test.body);
+  if (test.status !== 200 || uTestu.size > 0) bad(`тест ${TEST.key}: ${test.status}, цури ${[...uTestu].join(", ")}`);
+  else ok("тест се отвара без тачних одговора");
 
-  // А контролни, без сагласности, не сме да се појави.
-  const [kUser] = await db.select().from(users).where(eq(users.id, idOf("proba.kontrola")));
-  const kResearchId = kUser!.researchId!;
-
-  for (const oblik of ["wide", "long", "items"]) {
-    const res = await fetch(`${BASE}/api/export/${oblik}.csv`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
-    });
-    // `Response.text()` по спецификацији скида водећи BOM при декодирању, па
-    // се он мора проверити над самим бајтовима — иначе провера увек пада.
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    const text = new TextDecoder("utf-8").decode(bytes);
-    const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-
-    if (res.status !== 200) bad(`извоз ${oblik}: ${res.status}`);
-    else if (!hasBom) bad(`извоз ${oblik} нема BOM — Excel ће искривити ћирилицу`);
-    else if (/full_name|username|password/.test(text)) bad(`извоз ${oblik} садржи име или лозинку`);
-    else if (text.includes("Проба Експеримент") || text.includes("proba.eksper")) {
-      bad(`извоз ${oblik} садржи име испитаника уместо псеудонима`);
-    } else if (!text.includes(eResearchId)) {
-      bad(`извоз ${oblik} не садржи испитаника који је дао сагласност`);
-    } else if (text.includes(kResearchId)) {
-      bad(`извоз ${oblik} садржи испитаника који НИЈЕ дао сагласност`);
-    } else ok(`извоз ${oblik}: ${text.trim().split("\r\n").length - 1} редова`);
+  // Тест се може радити више пута, па се предаје два пута.
+  for (const put of [1, 2]) {
+    const predaja = await call(`/exams/${TEST.key}/attempts`, { method: "POST", body: JSON.stringify({ answers: [] }) }, token);
+    if (predaja.status !== 200 || predaja.body?.pointsEarned !== 0 || predaja.body?.pointsTotal !== TEST.totalPoints)
+      bad(`предаја теста ${put}. пут: ${predaja.status} ${predaja.body?.message ?? ""}`);
+    else ok(`предаја теста ${put}. пут: 0 од ${TEST.totalPoints}`);
   }
 
   // ── Чишћење ──────────────────────────────────────────────────────────────
-  const probni = svi.filter((u) => NALOZI.some((n) => n.username === u.username)).map((u) => u.id);
-  if (probni.length > 0) {
-    await db.delete(users).where(inArray(users.id, probni));
-    ok("пробни налози обрисани");
-  }
+  await db.delete(users).where(eq(users.username, NALOG));
+  ok("пробни налог обрисан");
 
   if (problems.length > 0) {
-    console.error(`\nНађено ${problems.length} проблема — прво мерење не сме да почне.`);
+    console.error(`\nНађено ${problems.length} проблема.`);
     process.exitCode = 1;
     return;
   }

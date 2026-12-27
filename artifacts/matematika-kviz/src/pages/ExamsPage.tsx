@@ -6,29 +6,27 @@ import {
   type AnswerMap,
   type ExamAttemptResult,
   type ExamDetail,
-  type ExamList,
+  type ExamSummary,
 } from "@/lib/api";
 
 /** Листа тестова са претходних завршних испита. */
 export function ExamsPage() {
   const [, navigate] = useLocation();
-  const [list, setList] = useState<ExamList | null>(null);
+  const [exams, setExams] = useState<ExamSummary[] | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<ExamList>("/exams")
-      .then(setList)
+    api<ExamSummary[]>("/exams")
+      .then(setExams)
       .catch((err: Error) => setError(err.message));
   }, []);
 
   if (error) {
     return <p className="rounded-lg border border-rose-500/50 bg-rose-500/10 px-4 py-3">{error}</p>;
   }
-  if (!list) {
+  if (!exams) {
     return <p className="py-16 text-center text-muted-foreground">Учитавање…</p>;
   }
-
-  const { exams, notice } = list;
 
   return (
     <div className="space-y-6">
@@ -41,14 +39,7 @@ export function ExamsPage() {
         </p>
       </header>
 
-      {/* Испитаник у студији види само свој тест; порука каже зашто. */}
-      {notice ? (
-        <p className="rounded-xl border border-primary/40 bg-primary/10 px-5 py-4 text-[15px] leading-relaxed">
-          {notice}
-        </p>
-      ) : null}
-
-      {exams.length === 0 && notice ? null : exams.length === 0 ? (
+      {exams.length === 0 ? (
         <div className="rounded-xl border border-border bg-card px-5 py-10 text-center">
           <p className="text-muted-foreground">Још нема унетих тестова.</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
@@ -64,9 +55,8 @@ export function ExamsPage() {
             <button
               key={exam.key}
               type="button"
-              disabled={exam.done}
               onClick={() => navigate(`/testovi/test?key=${encodeURIComponent(exam.key)}`)}
-              className="rounded-xl border border-border bg-card p-4 text-left transition hover:border-primary/60 disabled:cursor-default disabled:opacity-60 disabled:hover:border-border"
+              className="rounded-xl border border-border bg-card p-4 text-left transition hover:border-primary/60"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -85,7 +75,6 @@ export function ExamsPage() {
               <p className="mt-3 text-sm text-muted-foreground">
                 {exam.questionCount} задатака · {exam.totalPoints} поена
                 {exam.durationMinutes ? ` · ${exam.durationMinutes} минута` : ""}
-                {exam.done ? " · предат" : ""}
               </p>
             </button>
           ))}
@@ -207,6 +196,7 @@ export function ExamPage() {
             reveal={reveal?.get(q.id)}
             correct={points ? points.get(q.id) === q.points : undefined}
             marks={marks?.get(q.id)}
+            workPhoto={result?.workPhoto ? { examKey: exam.key } : undefined}
             earnedPoints={points?.get(q.id)}
           />
         ))}

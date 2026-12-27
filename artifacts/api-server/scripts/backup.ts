@@ -2,14 +2,13 @@ import "../src/lib/load-env";
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { attemptItems, db, pool, quizAttempts, studySettings, users } from "@workspace/db";
+import { db, pool, quizAttempts, users } from "@workspace/db";
 
 /**
  * Резервна копија свих табела у локални фолдер.
  *
- * Подаци стоје на једном месту, код једног провајдера. Ово је једина ставка на
- * списку која може да спаси истраживање — покреће се после сваког мерења, а
- * копија иде и ван овог рачунара.
+ * Подаци стоје на једном месту, код једног провајдера, па копија иде и ван
+ * овог рачунара.
  *
  *   pnpm --filter @workspace/api-server run backup
  *   pnpm --filter @workspace/api-server run backup -- C:\putanja\do\foldera
@@ -37,8 +36,6 @@ async function main() {
 
   await dump("quiz_users", await db.select().from(users));
   await dump("quiz_attempts", await db.select().from(quizAttempts));
-  await dump("attempt_items", await db.select().from(attemptItems));
-  await dump("study_settings", await db.select().from(studySettings));
 
   console.log("\nГотово. Копију пренеси и ван овог рачунара.");
 }

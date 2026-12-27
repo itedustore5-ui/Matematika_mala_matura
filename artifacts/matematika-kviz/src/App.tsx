@@ -6,7 +6,6 @@ import CatalogPage from "@/pages/CatalogPage";
 import PracticePage from "@/pages/PracticePage";
 import ScoreboardPage from "@/pages/ScoreboardPage";
 import AdminPage from "@/pages/AdminPage";
-import ResearchPage from "@/pages/ResearchPage";
 import { ExamPage, ExamsPage } from "@/pages/ExamsPage";
 import { api, TOKEN_KEY, type AuthUser } from "@/lib/api";
 
@@ -132,11 +131,7 @@ function Shell({
   const [location, navigate] = useLocation();
   const links: NavLink[] =
     user.role === "admin"
-      ? [
-          ...NAV,
-          { href: "/admin", label: "Админ", owns: ["/admin"] },
-          { href: "/studija", label: "Студија", owns: ["/studija"] },
-        ]
+      ? [...NAV, { href: "/admin", label: "Админ", owns: ["/admin"] }]
       : NAV;
 
   // На телефону наслов и одјава стоје у првом реду, а ставке траке деле други
@@ -208,11 +203,6 @@ export default function App() {
         <Route path="/rang-lista">{() => <ScoreboardPage />}</Route>
         <Route path="/admin">
           {() => (auth.user!.role === "admin" ? <AdminPage /> : <DashboardPage user={auth.user!} />)}
-        </Route>
-        <Route path="/studija">
-          {() =>
-            auth.user!.role === "admin" ? <ResearchPage /> : <DashboardPage user={auth.user!} />
-          }
         </Route>
         <Route component={NotFound} />
       </Switch>

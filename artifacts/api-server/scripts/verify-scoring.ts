@@ -427,6 +427,7 @@ const FORBIDDEN_KEYS = new Set([
   "unacceptable",
   "explanation",
   "standard",
+  "halfPointWork",
 ]);
 
 function forbiddenIn(value: unknown, found: Set<string>) {

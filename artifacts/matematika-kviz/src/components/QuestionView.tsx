@@ -10,6 +10,7 @@ import type {
   Revealed,
   TableCell,
 } from "@/lib/api";
+import { WorkPhoto } from "@/components/WorkPhoto";
 
 /**
  * Приказ једног задатка.
@@ -33,6 +34,8 @@ type Props = {
   correct?: boolean;
   /** Која су поља за упис тачна; стиже са сервера уз проверу. */
   marks?: FieldMarks | null;
+  /** Преглед поступка са слике; без њега се дугме не приказује. */
+  workPhoto?: { examKey?: string };
   earnedPoints?: number;
   /** Сопствена оцена за задатке писања; null док ученик не одлучи. */
   selfMark?: boolean | null;
@@ -161,6 +164,7 @@ export function QuestionView({
   reveal,
   correct,
   marks,
+  workPhoto,
   earnedPoints,
   selfMark,
   onSelfMark,
@@ -250,6 +254,8 @@ export function QuestionView({
           question={question}
           reveal={reveal}
           correct={correct}
+          answer={answer}
+          workPhoto={workPhoto}
           selfMark={selfMark}
           onSelfMark={onSelfMark}
         />
@@ -1308,10 +1314,14 @@ function WorkReveal({
   question,
   explanation,
   correct,
+  answer,
+  workPhoto,
 }: {
   question: Question;
   explanation: string;
   correct?: boolean;
+  answer: string;
+  workPhoto?: { examKey?: string };
 }) {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const key = draftKey(question);
@@ -1340,6 +1350,16 @@ function WorkReveal({
           <p className="mb-1 text-sm font-medium text-muted-foreground">Твој поступак</p>
           <p className="whitespace-pre-line rounded-md border border-border/60 px-3 py-2">{mine}</p>
         </div>
+      ) : null}
+
+      {workPhoto ? (
+        <WorkPhoto
+          key={key}
+          stateKey={key}
+          questionId={question.id}
+          examKey={workPhoto.examKey}
+          answer={answer}
+        />
       ) : null}
 
       <div className="border-t border-border/60 pt-3">
@@ -1385,12 +1405,16 @@ function Reveal({
   question,
   reveal,
   correct,
+  answer,
+  workPhoto,
   selfMark,
   onSelfMark,
 }: {
   question: Question;
   reveal: Revealed;
   correct?: boolean;
+  answer: string;
+  workPhoto?: { examKey?: string };
   selfMark?: boolean | null;
   onSelfMark?: (correct: boolean) => void;
 }) {
@@ -1454,7 +1478,13 @@ function Reveal({
       ) : null}
 
       {question.showWork ? (
-        <WorkReveal question={question} explanation={reveal.explanation} correct={correct} />
+        <WorkReveal
+          question={question}
+          explanation={reveal.explanation}
+          correct={correct}
+          answer={answer}
+          workPhoto={workPhoto}
+        />
       ) : (
         <div>
           <p className="mb-1 text-sm font-medium text-muted-foreground">Објашњење</p>

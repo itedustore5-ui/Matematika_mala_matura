@@ -1,78 +1,16 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db, quizAttempts } from "@workspace/db";
 import { examByKey, examSummaries } from "../data/exams";
 import { isScored } from "../data/types";
 import { fieldMarks, revealQuestion, sanitizeQuestion } from "../lib/scoring";
 import { scoreExam, scoreExamAnswer } from "../lib/exam-scoring";
-import { recordItems, sanitizeClientInfo } from "../lib/attempt-items";
-import { assignedExam, canMeasure, getSettings, phaseForAttempt } from "../lib/study";
+import { workPhotoEnabled } from "../lib/work-photo";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
-/**
- * Мерење се разликује од вежбања свиме што га чини мерењем: ради се само кад
- * истраживач отвори термин, само онај тест који је том испитанику додељен
- * ротацијом, и само једном.
- *
- * Ако испитаник није у студији (нема грану), тестови остају обичне вежбе са
- * претходних испита и ништа од овога га не спречава.
- */
-async function denyMeasurement(
-  user: AuthedRequest["user"],
-  examKey: string,
-): Promise<{ status: number; message: string } | null> {
-  if (user.role === "admin") return null;
-  if (!user.studyArm) return null;
-
-  const settings = await getSettings();
-
-  const window = canMeasure(settings);
-  if (!window.ok) return { status: 403, message: window.reason };
-
-  const assigned = assignedExam(user, settings);
-  if (!assigned) {
-    return {
-      status: 403,
-      message: "Теби још није додељен тест за ову фазу. Јави се наставнику.",
-    };
-  }
-  if (assigned.examKey !== examKey) {
-    // Да испитаник може да узме туђу форму, уравнотежење би пало.
-    return { status: 403, message: "Ово није тест који је теби додељен." };
-  }
-
-  const [already] = await db
-    .select({ id: quizAttempts.id })
-    .from(quizAttempts)
-    .where(
-      and(
-        eq(quizAttempts.userId, user.id),
-        eq(quizAttempts.examKey, examKey),
-        eq(quizAttempts.phase, settings.currentPhase!),
-        isNull(quizAttempts.invalidatedAt),
-      ),
-    )
-    .limit(1);
-
-  if (already) {
-    // Кроз прво мерење се пролази само једном; понављање док не испадне добро
-    // уништава податак.
-    return { status: 409, message: "Овај тест си већ радио у овој фази." };
-  }
-
-  return null;
-}
-
-/**
- * Листа тестова са претходних завршних испита.
- *
- * Испитаник у студији види само тест који му је ротацијом додељен у отвореном
- * термину, а ван термина ниједан — уз разлог. Да види сва четири, на дан
- * мерења би кликтао редом и за три добијао „није твој тест“; заштиту ионако
- * држи `denyMeasurement`, ово је само да ученик зна шта ради.
- */
+/** Листа тестова са претходних завршних испита. */
 router.get("/exams", requireAuth, async (req, res) => {
   const user = (req as AuthedRequest).user;
   const attempts = await db
@@ -83,67 +21,23 @@ router.get("/exams", requireAuth, async (req, res) => {
     )
     .orderBy(desc(quizAttempts.createdAt));
 
-  const summaries = examSummaries().map((exam) => {
-    const mine = attempts.filter((a) => a.examKey === exam.key);
-    return {
-      ...exam,
-      attemptsCount: mine.length,
-      bestPoints:
-        mine.length > 0
-          ? Math.max(...mine.map((a) => Number(a.pointsEarned ?? 0)))
-          : null,
-      done: false,
-    };
-  });
-
-  if (user.role === "admin" || !user.studyArm) {
-    res.json({ notice: null, exams: summaries });
-    return;
-  }
-
-  const settings = await getSettings();
-  const window = canMeasure(settings);
-  if (!window.ok) {
-    res.json({ notice: window.reason, exams: [] });
-    return;
-  }
-
-  const assigned = assignedExam(user, settings);
-  if (!assigned) {
-    res.json({
-      notice: "Теби још није додељен тест за ову фазу. Јави се наставнику.",
-      exams: [],
-    });
-    return;
-  }
-
-  const done = attempts.some(
-    (a) =>
-      a.examKey === assigned.examKey &&
-      a.phase === settings.currentPhase &&
-      a.invalidatedAt === null,
+  res.json(
+    examSummaries().map((exam) => {
+      const mine = attempts.filter((a) => a.examKey === exam.key);
+      return {
+        ...exam,
+        attemptsCount: mine.length,
+        bestPoints:
+          mine.length > 0 ? Math.max(...mine.map((a) => Number(a.pointsEarned ?? 0))) : null,
+      };
+    }),
   );
-  res.json({
-    notice: done
-      ? "Тест за ову проверу знања је предат."
-      : "Ово је твој тест за ову проверу знања. Ради се само једном, у целини.",
-    exams: summaries
-      .filter((e) => e.key === assigned.examKey)
-      .map((e) => ({ ...e, done })),
-  });
 });
 
-router.get("/exams/:key", requireAuth, async (req, res) => {
-  const user = (req as AuthedRequest).user;
+router.get("/exams/:key", requireAuth, (req, res) => {
   const exam = examByKey(String(req.params.key));
   if (!exam) {
     res.status(404).json({ message: "Тест није пронађен." });
-    return;
-  }
-
-  const denial = await denyMeasurement(user, exam.key);
-  if (denial) {
-    res.status(denial.status).json({ message: denial.message });
     return;
   }
 
@@ -169,21 +63,7 @@ router.post("/exams/:key/attempts", requireAuth, async (req, res) => {
       return;
     }
 
-    const denial = await denyMeasurement(user, exam.key);
-    if (denial) {
-      res.status(denial.status).json({ message: denial.message });
-      return;
-    }
-
-    const settings = await getSettings();
-    const assigned = assignedExam(user, settings);
-
-    const body = req.body as {
-      answers?: { questionId: number; answer: string; timeSpentMs?: number }[];
-      startedAt?: string;
-      durationMs?: number;
-      clientInfo?: unknown;
-    };
+    const body = req.body as { answers?: { questionId: number; answer: string }[] };
     const given = Array.isArray(body.answers) ? body.answers : [];
 
     const allowed = new Set(exam.questions.map((q) => q.id));
@@ -210,35 +90,8 @@ router.post("/exams/:key/attempts", requireAuth, async (req, res) => {
         pointsEarned: earned.toFixed(2),
         pointsTotal: total.toFixed(2),
         answers: given,
-        // Фазу и форму уписује сервер; клијент их не шаље.
-        phase: phaseForAttempt(settings, "exam"),
-        form: assigned?.form ?? null,
-        startedAt: body.startedAt ? new Date(body.startedAt) : null,
-        durationMs: typeof body.durationMs === "number" ? Math.round(body.durationMs) : null,
-        clientInfo: sanitizeClientInfo(body.clientInfo),
       })
       .returning();
-
-    await recordItems(
-      attempt!.id,
-      user.id,
-      exam.questions.map((q, i) => {
-        const answer = answerMap.get(q.id) ?? "";
-        const points = isScored(q) ? scoreExamAnswer(q, answer) : null;
-        return {
-          questionId: q.id,
-          questionType: q.type,
-          block: null,
-          textKey: q.textKey ?? null,
-          answerRaw: answer,
-          isCorrect: points !== null && points >= q.points,
-          pointsEarned: points,
-          pointsMax: isScored(q) ? q.points : null,
-          timeSpentMs: given.find((a) => a.questionId === q.id)?.timeSpentMs ?? null,
-          position: i + 1,
-        };
-      }),
-    );
 
     res.json({
       id: attempt!.id,
@@ -247,6 +100,7 @@ router.post("/exams/:key/attempts", requireAuth, async (req, res) => {
       percentage,
       createdAt: attempt!.createdAt.toISOString(),
       reveal: exam.questions.map(revealQuestion),
+      workPhoto: workPhotoEnabled,
       results: exam.questions.filter(isScored).map((q) => ({
         id: q.id,
         points: scoreExamAnswer(q, answerMap.get(q.id) ?? ""),

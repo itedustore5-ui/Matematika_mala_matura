@@ -119,8 +119,23 @@ export type CheckResult = {
   scored: boolean;
   correct: boolean | null;
   marks: FieldMarks | null;
+  /** Да ли сервер уме да прегледа слику поступка за овај задатак. */
+  workPhoto: boolean;
   reveal: Revealed;
 };
+
+export type WorkLineMark = "ok" | "bad" | "skip";
+
+/** Преглед поступка са слике; `points` је предлог, null кад не може да се одреди. */
+export type WorkPhotoResult =
+  | { status: "retake"; note: string }
+  | {
+      status: "reviewed";
+      lines: { text: string; mark: WorkLineMark }[];
+      reason: string;
+      points: number | null;
+      maxPoints: number;
+    };
 
 export type AttemptResult = {
   id: number;
@@ -139,6 +154,7 @@ export type ExamAttemptResult = {
   pointsTotal: number;
   percentage: number;
   createdAt: string;
+  workPhoto: boolean;
   reveal: Revealed[];
   results: { id: number; points: number; maxPoints: number; marks: FieldMarks | null }[];
 };
@@ -159,9 +175,6 @@ export type CatalogBlock = {
 };
 
 export type Catalog = {
-  /** Контролна грана не вежба; каталог се и тада приказује, али са разлогом. */
-  practiceAllowed: boolean;
-  practiceReason: string | null;
   levels: { key: string; label: string }[];
   blocks: CatalogBlock[];
 };
@@ -199,17 +212,6 @@ export type ExamSummary = {
   questionCount: number;
   attemptsCount: number;
   bestPoints: number | null;
-  /** Испитаник у студији је тест у текућој фази већ предао. */
-  done: boolean;
-};
-
-/**
- * Листа тестова: испитаник у студији добија само свој тест из отвореног
- * термина, а `notice` каже зашто види баш то (или ништа).
- */
-export type ExamList = {
-  notice: string | null;
-  exams: ExamSummary[];
 };
 
 export type ExamDetail = {
@@ -312,77 +314,3 @@ export const blockLabel = (key: string) => {
  * не преда своје решење.
  */
 export type AnswerMap = Record<number, string>;
-
-// ── Истраживање ────────────────────────────────────────────────────────────
-// Апликација уз улогу алата за учење служи и као инструмент мерења. Ови типови
-// прате оно што о студији враћа сервер; клијент ни овде ништа не одлучује.
-
-export type Phase = "T0" | "vezbanje" | "T30" | "T90";
-export type MeasurementPhase = "T0" | "T30" | "T90";
-export type StudyArm = "eksperimentalna" | "kontrolna";
-
-export type StudySettings = {
-  currentPhase: Phase | null;
-  examOpen: boolean;
-  practiceOpen: boolean;
-  forms: { A: string | null; B: string | null; C: string | null };
-  updatedAt: string;
-  options?: {
-    phases: Phase[];
-    measurementPhases: MeasurementPhase[];
-    forms: ("A" | "B" | "C")[];
-    arms: StudyArm[];
-    rotationGroups: number[];
-    exams: { key: string; label: string }[];
-  };
-};
-
-export type CompletionRow = {
-  id: number;
-  fullName: string;
-  researchId: string | null;
-  classGroup: string | null;
-  studyArm: StudyArm | null;
-  rotationGroup: number | null;
-  consentResearch: boolean;
-  practiceCount: number;
-  practiceMs: number;
-  measurements: Record<
-    MeasurementPhase,
-    { done: true; percentage: number; at: string } | { done: false; expectedForm: string | null }
-  >;
-};
-
-export type Completion = {
-  currentPhase: Phase | null;
-  examOpen: boolean;
-  rows: CompletionRow[];
-};
-
-export type ResearchAttempt = {
-  id: number;
-  userId: number;
-  fullName: string;
-  researchId: string | null;
-  examKey: string | null;
-  block: BlockKey | null;
-  phase: Phase | null;
-  form: string | null;
-  percentage: number;
-  durationMs: number | null;
-  invalidatedAt: string | null;
-  invalidatedReason: string | null;
-  createdAt: string;
-};
-
-/**
- * Подаци о уређају колико треба за тумачење (нпр. да ли је рађено на телефону).
- * IP адресу клијент не шаље, а сервер је ни не бележи.
- */
-export function clientInfo() {
-  return {
-    userAgent: navigator.userAgent,
-    screen: `${window.screen.width}x${window.screen.height}`,
-    mobile: window.matchMedia("(max-width: 767px)").matches,
-  };
-}
