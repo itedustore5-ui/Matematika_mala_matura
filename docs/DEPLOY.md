@@ -176,7 +176,7 @@ projekti se ne računaju u ograničenje od 2.
 **Build Command**, kopirati celu, u jednom redu:
 
 ```
-mkdir -p "$HOME/.bin" && corepack enable --install-directory "$HOME/.bin" && export PATH="$HOME/.bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && pnpm install --frozen-lockfile && pnpm run build && pnpm --filter @workspace/api-server run migrate
+mkdir -p "$HOME/.bin" && corepack enable pnpm --install-directory "$HOME/.bin" && export PATH="$HOME/.bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && pnpm install --frozen-lockfile && pnpm run build && pnpm --filter @workspace/api-server run migrate
 ```
 
 Verzija Node-a se čita iz `.node-version` (24), a pnpm iz `packageManager`
@@ -186,6 +186,11 @@ Verzija Node-a se čita iz `.node-version` (24), a pnpm iz `packageManager`
 > read-only, pa `corepack enable` pada na `EROFS: read-only file system`. Veza
 > se zato pravi u `$HOME/.bin`, koji se stavlja ispred `/usr/bin`. Tako je
 > objavljena i aplikacija Elektrotehničari_27.
+>
+> Zašto `enable pnpm`, a ne samo `enable`: bez imena corepack pravi i veze za
+> `yarn`. Render čuva `$HOME/.bin` između gradnji, pa kad pređe na noviji Node,
+> stare veze pokazuju na obrisanu fasciklu. Vezu za pnpm corepack tada sam
+> zameni, a na vezi za yarn gradnja padne.
 
 ### 3.3 Environment Variables
 
@@ -327,6 +332,7 @@ mlađi od 18 godina, a na besplatnom planu slike koristi za svoje proizvode.
 | Simptom | Uzrok |
 |---|---|
 | Build pada na `pnpm: not found` ili `EROFS` | Build komanda nije prepisana cela, u jednom redu |
+| Build pada na `ENOENT … realpath '/opt/render/.bin/yarn'` | u Build komandi fali `pnpm` posle `corepack enable`. Prepiši je ponovo iz koraka 3.2 |
 | `ERR_PNPM_OUTDATED_LOCKFILE` | `pnpm-lock.yaml` nije commit-ovan posle izmene nekog `package.json` |
 | Build pada na `PORT environment variable is required` | nisu postavljeni `PORT` i `BASE_PATH` |
 | `/api/healthz` radi, ali prijava vraća 500 | `DATABASE_URL`: pogrešna lozinka, neenkodovan specijalni znak, ili Direct umesto Session pooler. Ili je Supabase pauzirao projekat. |
