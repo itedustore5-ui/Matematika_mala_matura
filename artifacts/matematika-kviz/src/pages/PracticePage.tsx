@@ -196,7 +196,6 @@ export default function PracticePage() {
           reveal={check?.reveal}
           correct={check?.correct ?? undefined}
           marks={check?.marks}
-          workPhoto={check?.workPhoto ? {} : undefined}
           selfMark={selfMarks[question.id] ?? null}
           onSelfMark={(value) =>
             setSelfMarks((prev) => ({ ...prev, [question.id]: value }))

@@ -119,23 +119,8 @@ export type CheckResult = {
   scored: boolean;
   correct: boolean | null;
   marks: FieldMarks | null;
-  /** Да ли сервер уме да прегледа слику поступка за овај задатак. */
-  workPhoto: boolean;
   reveal: Revealed;
 };
-
-export type WorkLineMark = "ok" | "bad" | "skip";
-
-/** Преглед поступка са слике; `points` је предлог, null кад не може да се одреди. */
-export type WorkPhotoResult =
-  | { status: "retake"; note: string }
-  | {
-      status: "reviewed";
-      lines: { text: string; mark: WorkLineMark }[];
-      reason: string;
-      points: number | null;
-      maxPoints: number;
-    };
 
 export type AttemptResult = {
   id: number;
@@ -154,7 +139,6 @@ export type ExamAttemptResult = {
   pointsTotal: number;
   percentage: number;
   createdAt: string;
-  workPhoto: boolean;
   reveal: Revealed[];
   results: { id: number; points: number; maxPoints: number; marks: FieldMarks | null }[];
 };

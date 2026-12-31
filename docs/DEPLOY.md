@@ -287,47 +287,7 @@ Adresu daješ učenicima. Bez naloga se ne vidi ništa, pa ni testovi.
 
 ---
 
-## 7. Slikanje postupka (opciono, besplatno)
-
-Kod zadataka „Прикажи поступак“ učenik posle provere može da slika papir.
-Servis Groq pročita rad, obrazloži ga i **predloži** bodove. Predlog ne menja
-rezultat. Bez ključa se dugme ne prikazuje, a sve ostalo radi kao i pre.
-
-1. Na <https://console.groq.com> napravi nalog (vlasnik mora biti punoletan).
-   **Ne unosi platnu karticu i ne prelazi na Developer plan:** na besplatnom
-   planu nema šta da se naplati. Kad se potroši kvota, učenik dobije poruku da
-   pokuša kasnije.
-2. **Settings → Data Controls** → uključi **Zero Data Retention**. Groq tada ne
-   zadržava ni slike ni tekst.
-3. **API Keys → Create API Key**. Ključ se prikazuje samo jednom.
-4. Render → servis → **Environment** → dodaj `GROQ_API_KEY` sa tim ključem →
-   **Save**. Render sam pokrene novu verziju.
-5. Prijavi se kao admin i isprobaj na nekoliko svojih, rukom pisanih rešenja,
-   ispravnih i pogrešnih, pre nego što javiš učenicima.
-
-| Promenljiva | Kad treba |
-|---|---|
-| `GROQ_API_KEY` | uključuje slikanje |
-| `GROQ_MODEL` | samo ako Groq ugasi model (podrazumevano `qwen/qwen3.8-27b`) |
-
-**Koliko slika dnevno.** Groq za ovaj model objavljuje 100 zahteva i 200 000
-tokena dnevno, a jedna slika troši dva zahteva i oko 6 000 tokena. To je oko 30
-slika dnevno **za celu aplikaciju**, najviše jedna do dve u minutu. Tačan broj
-za tvoj nalog piše na <https://console.groq.com/settings/limits>. Zato jedan
-učenik ima najviše 5 slika dnevno (`DAILY_LIMIT` u `src/routes/work-photo.ts`).
-
-**Učenici su maloletni.** Slike idu na server u SAD. Groq to dozvoljava, ali
-odgovornost za saglasnost i zaštitu podataka prebacuje na onoga ko vodi
-aplikaciju. Pre uključivanja obavesti roditelje i pribavi saglasnost. Aplikacija
-sliku ne čuva, briše iz nje mesto snimanja i upozorava učenika da na papiru ne
-bude ime.
-
-Zašto ne Google Gemini: njegovi uslovi zabranjuju aplikacije kojima pristupaju
-mlađi od 18 godina, a na besplatnom planu slike koristi za svoje proizvode.
-
----
-
-## 8. Ako nešto ne radi
+## 7. Ako nešto ne radi
 
 | Simptom | Uzrok |
 |---|---|
@@ -341,8 +301,6 @@ mlađi od 18 godina, a na besplatnom planu slike koristi za svoje proizvode.
 | `DATABASE_SCHEMA сме да садржи само…` | u varijanti B ime šeme sme imati samo mala latinična slova, cifre i `_` |
 | Bela stranica, a `/api` radi | nema `NODE_ENV=production`, ili start komanda nije iz korena repoa |
 | Prijava vraća 401 | nalog ne postoji ili lozinka ne odgovara. `reset-password` bez argumenta ispisuje naloge |
-| Nema dugmeta „Сликај поступак“ | nije postavljen `GROQ_API_KEY`, ili zadatak nema „Прикажи поступак“ |
-| „Преглед слике тренутно не ради“ | pogrešan ključ ili ugašen model. Razlog piše u Render → **Logs** (`Pregled postupka`) |
 | Svi servisi na Renderu stali do kraja meseca | potrošeno 750 besplatnih sati u radnom prostoru |
 
 Provera da je RLS uključen, u Supabase → **SQL Editor**:

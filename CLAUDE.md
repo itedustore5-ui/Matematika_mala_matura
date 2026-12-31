@@ -107,8 +107,7 @@ artifacts/api-server/     Express 5, Drizzle, HMAC-SHA256 tokeni
   src/data/exams/           testovi sa završnog ispita
   src/lib/scoring.ts        bodovanje vežbanja + sanitizacija + poređenje upisa
   src/lib/exam-scoring.ts   bodovanje ispita (delimični poeni)
-  src/lib/work-photo.ts     postupak sa slike: prepis, obrazloženje, predlog bodova
-  src/routes/               auth, quiz, exams, work-photo, admin, health
+  src/routes/               auth, quiz, exams, admin, health
   scripts/                  verify:*, migrate, seed, backup, probni-prolaz
 artifacts/matematika-kviz/ React 19 + Vite + wouter + Tailwind v4 + KaTeX
   src/components/QuestionView.tsx   prikaz svih tipova zadataka i formula
@@ -184,14 +183,6 @@ uključuje RLS i oduzima prava ulogama `anon`/`authenticated` — bez toga
 Supabase-ov javni REST API izlaže naloge učenika.
 
 **Izmišljeni zadaci i testovi se ne unose.**
-
-**Predlog bodova sa slike nije bod.** Ne upisuje se u pokušaj i ne menja
-rezultat. Model prvo prepisuje sliku bez uvida u zadatak, pa tek onda ocenjuje
-prepis; bodove iz ocene izvodi server (`suggestPoints`), a pola boda samo gde
-uputstvo daje uslov (`halfPointWork`). Slika se ne čuva i ne ide u dnevnik.
-
-**Samo besplatni servisi.** Google Gemini ne dolazi u obzir: njegovi uslovi
-zabranjuju aplikacije za mlađe od 18 godina.
 
 ## Mobilni prikaz je obavezan
 

@@ -13,7 +13,6 @@ import {
   type BlockKey,
 } from "../data/types";
 import { fieldMarks, revealQuestion, sanitizeQuestion, scoreAnswer } from "../lib/scoring";
-import { workPhotoEnabled } from "../lib/work-photo";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -99,7 +98,6 @@ router.post("/check", requireAuth, (req, res) => {
     // па се враћа null — ученик сам процењује уз приказани модел одговора.
     correct: isScored(question) ? scoreAnswer(question, answer) : null,
     marks: isScored(question) ? fieldMarks(question, answer) : null,
-    workPhoto: workPhotoEnabled && question.showWork === true,
     reveal: revealQuestion(question),
   });
 });

@@ -5,7 +5,6 @@ import { examByKey, examSummaries } from "../data/exams";
 import { isScored } from "../data/types";
 import { fieldMarks, revealQuestion, sanitizeQuestion } from "../lib/scoring";
 import { scoreExam, scoreExamAnswer } from "../lib/exam-scoring";
-import { workPhotoEnabled } from "../lib/work-photo";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -100,7 +99,6 @@ router.post("/exams/:key/attempts", requireAuth, async (req, res) => {
       percentage,
       createdAt: attempt!.createdAt.toISOString(),
       reveal: exam.questions.map(revealQuestion),
-      workPhoto: workPhotoEnabled,
       results: exam.questions.filter(isScored).map((q) => ({
         id: q.id,
         points: scoreExamAnswer(q, answerMap.get(q.id) ?? ""),

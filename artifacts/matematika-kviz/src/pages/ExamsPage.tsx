@@ -196,7 +196,6 @@ export function ExamPage() {
             reveal={reveal?.get(q.id)}
             correct={points ? points.get(q.id) === q.points : undefined}
             marks={marks?.get(q.id)}
-            workPhoto={result?.workPhoto ? { examKey: exam.key } : undefined}
             earnedPoints={points?.get(q.id)}
           />
         ))}
