@@ -27,9 +27,7 @@ app.use(
   }),
 );
 app.use(cors());
-// Рута за слику поступка сама чита тело, са већом границом и тек после пријаве.
-const json = express.json();
-app.use((req, res, next) => (req.path === "/api/work-photo" ? next() : json(req, res, next)));
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);

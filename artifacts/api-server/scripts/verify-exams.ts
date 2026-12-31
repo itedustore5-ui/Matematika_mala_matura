@@ -151,7 +151,6 @@ const FORBIDDEN_KEYS = new Set([
   "standard",
   "halfPoint",
   "halfPointAllowsWrong",
-  "halfPointWork",
 ]);
 
 function forbiddenIn(value: unknown, found: Set<string>) {
